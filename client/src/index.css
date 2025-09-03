@@ -1,0 +1,124 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(45, 50%, 98%);
+  --foreground: hsl(210, 10%, 20%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(210, 10%, 20%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(210, 10%, 20%);
+  --primary: hsl(270, 60%, 35%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(195, 100%, 75%);
+  --secondary-foreground: hsl(210, 10%, 20%);
+  --muted: hsl(195, 100%, 85%);
+  --muted-foreground: hsl(210, 10%, 45%);
+  --accent: hsl(270, 60%, 60%);
+  --accent-foreground: hsl(0, 0%, 100%);
+  --destructive: hsl(0, 85%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(210, 20%, 85%);
+  --input: hsl(210, 20%, 92%);
+  --ring: hsl(270, 60%, 60%);
+  --chart-1: hsl(270, 60%, 35%);
+  --chart-2: hsl(195, 100%, 75%);
+  --chart-3: hsl(270, 60%, 60%);
+  --chart-4: hsl(195, 100%, 85%);
+  --chart-5: hsl(270, 40%, 80%);
+  --sidebar: hsl(0, 0%, 100%);
+  --sidebar-foreground: hsl(210, 10%, 20%);
+  --sidebar-primary: hsl(270, 60%, 35%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(195, 100%, 85%);
+  --sidebar-accent-foreground: hsl(210, 10%, 20%);
+  --sidebar-border: hsl(210, 20%, 85%);
+  --sidebar-ring: hsl(270, 60%, 60%);
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: 'Courier New', monospace;
+  --radius: 12px;
+}
+
+.dark {
+  --background: hsl(210, 10%, 5%);
+  --foreground: hsl(210, 10%, 90%);
+  --card: hsl(210, 10%, 8%);
+  --card-foreground: hsl(210, 10%, 90%);
+  --popover: hsl(210, 10%, 8%);
+  --popover-foreground: hsl(210, 10%, 90%);
+  --primary: hsl(270, 60%, 50%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(195, 80%, 40%);
+  --secondary-foreground: hsl(0, 0%, 100%);
+  --muted: hsl(210, 10%, 15%);
+  --muted-foreground: hsl(210, 10%, 60%);
+  --accent: hsl(270, 60%, 60%);
+  --accent-foreground: hsl(0, 0%, 100%);
+  --destructive: hsl(0, 85%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(210, 10%, 20%);
+  --input: hsl(210, 10%, 18%);
+  --ring: hsl(270, 60%, 60%);
+  --sidebar: hsl(210, 10%, 8%);
+  --sidebar-foreground: hsl(210, 10%, 90%);
+  --sidebar-primary: hsl(270, 60%, 50%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(210, 10%, 15%);
+  --sidebar-accent-foreground: hsl(270, 60%, 60%);
+  --sidebar-border: hsl(210, 10%, 20%);
+  --sidebar-ring: hsl(270, 60%, 60%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .gradient-primary {
+    background: linear-gradient(135deg, hsl(195, 100%, 75%), hsl(270, 60%, 60%));
+  }
+
+  .gradient-card {
+    background: linear-gradient(135deg, hsl(0, 0%, 100%), hsl(195, 100%, 98%));
+  }
+
+  .recording-pulse {
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  .mood-emoji:hover {
+    transform: scale(1.2);
+    transition: transform 0.2s ease;
+  }
+
+  .calendar-day {
+    transition: all 0.2s ease;
+  }
+
+  .calendar-day:hover {
+    transform: translateY(-2px);
+  }
+
+  .mood-bar {
+    transition: height 0.3s ease;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { 
+    opacity: 1; 
+  }
+  50% { 
+    opacity: 0.5; 
+  }
+}

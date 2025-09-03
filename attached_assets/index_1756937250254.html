@@ -1,0 +1,642 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>IAM — Journal vocal analytics</title>
+<style>
+body { font-family: Arial,sans-serif; margin:18px; max-width:1000px; background:#fffaf0; color:#333;}
+h1,h2,h3{text-align:center;color:#6a0dad;}
+button{margin:3px;padding:8px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#87CEFA,#9370DB);color:white;font-family:Arial,sans-serif;font-weight:bold;cursor:pointer;transition:0.2s;}
+button:hover{opacity:0.85;}
+#transcript{white-space: pre-wrap; border:1px solid #ddd; padding:12px; min-height:100px; background:#f8f8ff; border-radius:8px; margin-bottom:8px; font-family:'Courier New',monospace;}
+#calendar{margin-top:12px; display:grid; grid-template-columns: repeat(7,1fr); gap:5px;}
+.day{
+  padding:10px;
+  border-radius:8px;
+  text-align:center;
+  cursor:pointer;
+  position:relative;
+  background:#add8e6; /* bleu clair par défaut */
+  color:black; 
+  transition:0.2s;
+}
+.day.selected { background:#9370DB; color:white; }
+.day.has-entry::after { content:"📝"; position:absolute; top:4px; right:4px; }
+.day.current-week{border:2px dashed #ff69b4;}
+.day:hover{opacity:0.85;}
+#day-entries{margin-top:10px; white-space: pre-wrap; border:1px dashed #ccc; padding:10px; border-radius:8px; background:#f0e6ff; font-style:italic;}
+input[type=number]{width:60px;padding:4px;border-radius:6px;border:1px solid #ccc;}
+label{font-weight:bold;}
+.mood-emoji{margin-left:6px;}
+.entry{border-top:1px dotted #aaa;margin:8px 0;padding-top:6px;}
+#graph,#graph-week{display:flex;margin-top:10px;align-items:flex-end;height:60px;gap:2px;}
+.bar{width:12px;background:#6a0dad;text-align:center;color:white;font-size:10px;border-radius:2px;}
+#month-nav{text-align:center;margin-bottom:5px;}
+#month-title{font-weight:bold;font-size:18px;margin:0 10px;}
+#stats{margin-top:10px;border:1px dashed #ccc;padding:10px;border-radius:8px;background:#f0f6ff; white-space:pre-wrap;}
+#filters{margin-top:10px;text-align:center;}
+#filters button{margin:2px;padding:4px 8px;font-size:12px;}
+.controls { text-align:center; margin-bottom:10px; }
+
+<style>
+.pdf-container {
+  font-family: Arial, sans-serif;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 0 20px 20px 20px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: #333;
+
+  /* page breaks */
+  page-break-after: auto;
+  page-break-before: auto;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.pdf-entry {
+  border-bottom: 1px dashed #aaa;
+  margin: 12px 0;
+  padding: 4px 0;
+
+  page-break-inside: avoid; /* Empêche de couper une entrée */
+  break-inside: avoid;
+}
+
+.pdf-entry strong {
+  color: #444;
+  font-size: 13px;
+}
+
+.pdf-entry .mood-emoji {
+  margin-left: 6px;
+  font-size: 16px;
+}
+</style>
+
+
+</style>
+</head>
+<body>
+<h1>IAM — Mon cher journal</h1>
+<p style="text-align:center;">Utilise Chrome/Edge pour la dictée (Web Speech API).</p>
+
+<div class="controls">
+  <button id="start">Démarrer dictée</button>
+  <button id="stop">Arrêter</button>
+  <button id="save">Enregistrer l'entrée</button>
+  <button id="export">Exporter JSON</button>
+  <input type="file" id="importfile" />
+<button id="clearJournal" style="background:#FF4C4C;color:white;">❌ Effacer tout le journal</button>
+</div>
+
+<h3>Transcription</h3>
+
+<div style="margin-top:8px;text-align:center;">
+  <label>Humeur (1–10): <input id="mood" type="number" min="1" max="10" value="5"/></label>
+</div>
+
+<div id="daily-quote" style="text-align:center; font-style:italic; color:#6a0dad; margin:10px 0;"></div>
+
+<div id="transcript"></div>
+
+
+<div id="month-nav">
+  <button id="prevMonth">&lt; Mois précédent</button>
+  <span id="month-title"></span>
+  <button id="nextMonth">Mois suivant &gt;</button>
+</div>
+
+<h3>Calendrier du mois</h3>
+<div id="calendar"></div>
+
+<h3>Filtres</h3>
+<div id="filters">
+  <span>Filtres mots-clés:</span> <span id="keyword-filters"></span>
+</div>
+
+<h3>Filtres par humeur</h3>
+<div id="emoji-filters" class="controls">
+  <button data-emoji="😭">😭 Très triste (0-1)</button>
+  <button data-emoji="😢">😢 Triste (2-3)</button>
+  <button data-emoji="😐">😐 Un peu neutre (4)</button>
+  <button data-emoji="😶">😶 Neutre (5)</button>
+  <button data-emoji="🙂">🙂 Légèrement content (6)</button>
+  <button data-emoji="😄">😄 Content (7)</button>
+  <button data-emoji="😃">😃 Très content (8)</button>
+  <button data-emoji="🤩">🤩 Excité / Heureux (9)</button>
+  <button data-emoji="🥳">🥳 Euphorique (10)</button>
+</div>
+
+
+<h3>Entrées du jour sélectionné</h3>
+<div id="day-entries">Sélectionne un jour pour voir ses entrées</div>
+
+<h3>Graphique humeur du mois</h3>
+<div id="graph"></div>
+
+<h3>Graphique humeur par semaine</h3>
+<div id="graph-week"></div>
+
+<h3>Résumé & Statistiques</h3>
+<div id="stats">Sélectionne un jour ou navigue pour voir les statistiques</div>
+
+<h3>PDF — Export</h3>
+<div class="controls">
+  <button id="exportPDFAll">PDF — tout l’historique</button><br><br>
+  <button id="exportPDFDay">PDF — jour sélectionné</button><br><br>
+
+  <label>Période : </label>
+  <input type="date" id="startDate"> à <input type="date" id="endDate">
+  <button id="exportPeriodPDF">PDF — période</button><br><br>
+
+  <label>Mot-clé : </label><input type="text" id="keywordPDF">
+  <button id="exportKeywordPDF">PDF — mot-clé</button><br><br>
+
+  <label>Humeur : </label>
+<select id="moodPDF">
+  <option value="😭">😭 Très triste (0-1)</option>
+  <option value="😢">😢 Triste (2-3)</option>
+  <option value="😐">😐 Un peu neutre (4)</option>
+  <option value="😶">😶 Neutre (5)</option>
+  <option value="🙂">🙂 Légèrement content (6)</option>
+  <option value="😄">😄 Content (7)</option>
+  <option value="😃">😃 Très content (8)</option>
+  <option value="🤩">🤩 Excité / Heureux (9)</option>
+  <option value="🥳">🥳 Euphorique (10)</option>
+</select>
+<button id="exportMoodPDF">PDF — par humeur</button>
+
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+// ========= VARIABLES GLOBALES =========
+const key='iam_entries';
+const transcriptEl=document.getElementById('transcript');
+let finalTranscript='';
+let selectedDate=null;
+let currentMonth=new Date().getMonth();
+let currentYear=new Date().getFullYear();
+
+document.getElementById('clearJournal').onclick = () => {
+  if(confirm("Veux-tu vraiment supprimer toutes les entrées du journal ? Cette action est irréversible.")){
+    localStorage.removeItem('iam_entries'); // supprime toutes les entrées
+    alert("Toutes les entrées du journal ont été supprimées ✅");
+
+    // Réinitialiser l'affichage
+    selectedDate = null;
+    init(); // réinitialise calendrier, graphiques, stats, etc.
+    transcriptEl.textContent = ''; // vide la transcription
+    document.getElementById('mood').value = 5; // reset humeur par défaut
+  }
+};
+
+
+// ========= RECONNAISSANCE VOCALE =========
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SpeechRecognition){
+  transcriptEl.textContent="Ton navigateur ne supporte pas la dictée.";
+}else{
+  const rec=new SpeechRecognition();
+  rec.lang='fr-FR';
+  rec.interimResults=true;
+  rec.continuous=true;
+
+  rec.onresult=e=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal) finalTranscript+=t+' ';
+      else interim+=t;
+    }
+    transcriptEl.textContent=finalTranscript+interim;
+  };
+  rec.onerror=e=>console.error(e);
+  document.getElementById('start').onclick=()=>{transcriptEl.textContent='';finalTranscript='';rec.start();}
+  document.getElementById('stop').onclick=()=>rec.stop();
+}
+
+// ========= STORAGE =========
+function loadEntries(){ return JSON.parse(localStorage.getItem(key)||'[]'); }
+function saveEntries(arr){
+  localStorage.setItem(key,JSON.stringify(arr));
+  // refresh UI
+  renderCalendar(); renderDayEntries(selectedDate); renderGraph(); renderGraphWeek(); renderStats(); updateMonthTitle(); renderKeywordFilters(); renderDailyQuote();
+}
+
+// ========= EMOJI HUMEUR =========
+function moodEmoji(score){
+  score = Math.round(score); // arrondir au plus proche entier
+  if(score <= 1) return "😭";   // Très triste
+  if(score <= 3) return "😢";   // Triste
+  if(score === 4) return "😐";  // Un peu neutre
+  if(score === 5) return "😶";  // Neutre
+  if(score === 6) return "🙂";  // Légèrement content
+  if(score === 7) return "😄";  // Content
+  if(score === 8) return "😃";  // Très content
+  if(score === 9) return "🤩";  // Excité / Heureux
+  if(score === 10) return "🥳"; // Euphorique
+  return "😶"; // valeur par défaut si score invalide
+}
+
+// ========= ENREGISTREMENT =========
+document.getElementById('save').onclick=()=>{
+  const text=transcriptEl.textContent.trim();
+  const mood=Number(document.getElementById('mood').value||5);
+  if(!text) return alert("Parle d'abord, puis enregistre.");
+  const entries=loadEntries();
+  entries.push({id:Date.now(),date:new Date().toISOString(),text,mood});
+  saveEntries(entries);
+  transcriptEl.textContent=''; finalTranscript='';
+  alert("Entrée enregistrée ✅");
+};
+
+// ========= EXPORT / IMPORT JSON =========
+document.getElementById('export').onclick=()=>{ 
+  const data=JSON.stringify(loadEntries(),null,2); 
+  const blob=new Blob([data],{type:'application/json'}); 
+  const a=document.createElement('a'); 
+  a.href=URL.createObjectURL(blob); 
+  a.download='iam_entries.json'; 
+  a.click();
+};
+document.getElementById('importfile').onchange=e=>{ 
+  const f=e.target.files[0]; if(!f) return; 
+  const r=new FileReader(); 
+  r.onload=ev=>{
+    try{
+      const arr=JSON.parse(ev.target.result); 
+      if(!Array.isArray(arr)) throw 'Format invalide'; 
+      saveEntries(arr); 
+      alert('Import OK');
+    }catch(err){alert('Erreur d\'import: '+err);}
+  }; 
+  r.readAsText(f);
+};
+
+// ========= MESSAGES DU JOUR =========
+const dailyQuotes=[
+"🌸 Le vieux étang — Une grenouille y plonge, le bruit de l'eau.",
+"☀️ La lumière d'une bougie se transmet à une autre bougie — Crépuscule du printemps.",
+"🍃 Ce monde de rosée est un monde de rosée, et pourtant, et pourtant.",
+"🌺 Réveille-toi, papillon — Il est tard, nous avons des kilomètres à parcourir ensemble.",
+"💫 Dans la pâle lumière de la lune, le parfum des glycines vient de loin.",
+"🌸 J'écris, j'efface, je réécris — Une fleur de pavot s'épanouit.",
+"☀️ Les vagues blanches sur la baie : un panneau brisé qui claque dans le vent d'avril.",
+"🍃 Fleurs poussant haut, fleurissant vers le ciel, peignent des couleurs vibrantes.",
+"🌺 Le papillon se pose sur la fleur — un instant de paix.",
+"💫 Nuit d'hiver — le vent souffle fort dans les arbres nus.",
+"🌸 Pluie d'été — les grenouilles chantent fort dans les rizières.",
+"☀️ Lune d'automne — les feuilles tombent lentement dans le jardin.",
+"🍃 Matin d'hiver — la neige recouvre tout d'un manteau blanc.",
+"🌺 Brise du matin — les oiseaux chantent joyeusement dans les arbres.",
+"💫 Fleur de cerisier — les pétales tombent doucement sur le sol.",
+"🌸 Ruisseau clair — les pierres glissent sous l'eau dans le silence.",
+"☀️ Étoiles brillantes — la voie lactée s'étend dans le ciel nocturne.",
+"🍃 Feuilles d'automne — tourbillonnent dans le vent avant de se poser.",
+"🌺 Pluie de printemps — les fleurs s'épanouissent sous les gouttes.",
+"💫 Ciel d'été — les nuages flottent lentement dans l'azur.",
+"🌸 Nuit étoilée — le silence enveloppe tout dans la paix.",
+"☀️ Brume du matin — les montagnes se dessinent dans la lumière douce.",
+"🍃 Chant des oiseaux — les notes flottent dans l'air comme des plumes.",
+"🌺 Neige fondante — les ruisseaux commencent à couler sous la glace.",
+"💫 Vents d'hiver — les branches craquent sous la neige dans la forêt.",
+"🌸 Ciel d'automne — les nuages se forment en formes étranges.",
+"☀️ Fleur de lotus — s'épanouit lentement sur l'étang calme.",
+"🍃 Chute des feuilles — le vent les emporte dans la danse.",
+"🌺 Rivière tranquille — les poissons nagent paisiblement sous la surface.",
+"💫 Crépuscule — les couleurs du ciel changent avant la nuit."
+];
+function getDailyQuote(date){ const idx=date? date.getDate()%dailyQuotes.length : Math.floor(Math.random()*dailyQuotes.length); return dailyQuotes[idx]; }
+function renderDailyQuote(){ document.getElementById('daily-quote').textContent="💬 Un message pour toi : "+getDailyQuote(new Date()); }
+
+// ========= CALENDRIER =========
+function updateMonthTitle(){
+  const months=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+  document.getElementById('month-title').textContent=months[currentMonth]+" "+currentYear;
+}
+function renderCalendar(){
+  const calendarDiv=document.getElementById('calendar'); 
+  calendarDiv.innerHTML='';
+  const entries=loadEntries();
+  const firstDay=new Date(currentYear,currentMonth,1);
+  const lastDay=new Date(currentYear,currentMonth+1,0);
+  const startDay=firstDay.getDay(); // 0 = dimanche
+
+  // Cases vides avant le 1er du mois
+  for(let i=0;i<startDay;i++){
+    const emptyDiv=document.createElement('div'); 
+    calendarDiv.appendChild(emptyDiv);
+  }
+
+  for(let d=1;d<=lastDay.getDate();d++){
+    const date=new Date(currentYear,currentMonth,d);
+    const dayBtn=document.createElement('div'); 
+    dayBtn.className='day'; 
+    dayBtn.textContent=d;
+
+    // Entrées du jour
+    const dayEntries=entries.filter(e=>new Date(e.date).toDateString()===date.toDateString());
+    if(dayEntries.length>0) dayBtn.classList.add('has-entry');
+
+    // Couleur selon humeur moyenne
+    if(dayEntries.length>0){
+      const moodsOfDay=dayEntries.map(e=>e.mood); 
+      const avgMood=Math.round(moodsOfDay.reduce((a,b)=>a+b,0)/moodsOfDay.length);
+      let bgColor=avgMood<=3?"#add8e6":avgMood<=6?"#87CEFA":avgMood<=8?"#9370DB":"#6a0dad";
+      dayBtn.style.background=bgColor;
+      dayBtn.style.color="white";
+    }
+
+    // Surligner la semaine courante
+    const today=new Date();
+    const weekDay=date.getDay();
+    const startWeek=new Date(date); startWeek.setDate(date.getDate()-weekDay);
+    const endWeek=new Date(startWeek); endWeek.setDate(startWeek.getDate()+6);
+    if(today>=startWeek && today<=endWeek) dayBtn.classList.add('current-week');
+
+    // Click
+    dayBtn.onclick=()=>{
+      selectedDate=date;
+      renderDayEntries(date);
+      renderStats();
+      document.querySelectorAll('.day.selected').forEach(el=>el.classList.remove('selected'));
+      dayBtn.classList.add('selected'); 
+    }
+
+    calendarDiv.appendChild(dayBtn);
+  }
+  updateMonthTitle();
+}
+document.getElementById('prevMonth').onclick=()=>{currentMonth--; if(currentMonth<0){currentMonth=11;currentYear--;} renderCalendar(); renderDayEntries(selectedDate); renderGraph(); renderGraphWeek(); renderStats();}
+document.getElementById('nextMonth').onclick=()=>{currentMonth++; if(currentMonth>11){currentMonth=0;currentYear++;} renderCalendar(); renderDayEntries(selectedDate); renderGraph(); renderGraphWeek(); renderStats();}
+
+// ========= AFFICHAGE JOUR =========
+function renderDayEntries(date){
+  const container=document.getElementById('day-entries'); 
+  if(!date){container.textContent='Sélectionne un jour'; return;}
+  const entries=loadEntries().filter(e=>new Date(e.date).toDateString()===date.toDateString());
+  if(entries.length===0){container.textContent='Aucune entrée ce jour'; return;}
+  container.innerHTML='';
+  entries.forEach(e=>{
+    const div=document.createElement('div'); div.className='entry';
+    div.innerHTML=`<strong>${new Date(e.date).toLocaleString()}</strong> <span class="mood-emoji">${moodEmoji(e.mood)}</span>
+    <p>${e.text}</p>
+    <p style="font-style:italic;color:#6a0dad;">${getDailyQuote(new Date(e.date))}</p>`;
+    container.appendChild(div);
+  });
+}
+
+// ========= GRAPHIQUE HUMEUR MOIS =========
+function renderGraph(){
+  const graphDiv=document.getElementById('graph'); graphDiv.innerHTML='';
+  const entries=loadEntries().filter(e=>new Date(e.date).getMonth()===currentMonth && new Date(e.date).getFullYear()===currentYear);
+  const grouped={};
+  entries.forEach(e=>{ const day=new Date(e.date).getDate(); if(!grouped[day]) grouped[day]=[]; grouped[day].push(e.mood); });
+  for(let d=1;d<=new Date(currentYear,currentMonth+1,0).getDate();d++){
+    const moods=grouped[d]||[]; const avg=moods.length>0?Math.round(moods.reduce((a,b)=>a+b,0)/moods.length):0;
+    const bar=document.createElement('div'); bar.className='bar'; bar.style.height=(avg*5)+'px'; bar.title=`Jour ${d} - Humeur: ${avg}`; graphDiv.appendChild(bar);
+  }
+}
+
+// ========= GRAPHIQUE HUMEUR SEMAINE =========
+function renderGraphWeek(){
+  const graphDiv=document.getElementById('graph-week'); graphDiv.innerHTML='';
+  const entries=loadEntries().filter(e=>new Date(e.date).getMonth()===currentMonth && new Date(e.date).getFullYear()===currentYear);
+  const weeks={};
+  entries.forEach(e=>{
+    const d=new Date(e.date); const w=Math.ceil((d.getDate()+new Date(d.getFullYear(),d.getMonth(),1).getDay())/7);
+    if(!weeks[w]) weeks[w]=[]; weeks[w].push(e.mood);
+  });
+  for(let w=1;w<=6;w++){
+    const moods=weeks[w]||[]; const avg=moods.length>0?Math.round(moods.reduce((a,b)=>a+b,0)/moods.length):0;
+    const bar=document.createElement('div'); bar.className='bar'; bar.style.height=(avg*5)+'px'; bar.title=`Semaine ${w} - Humeur moyenne: ${avg}`; graphDiv.appendChild(bar);
+  }
+}
+
+// ========= STATISTIQUES =========
+function renderStats(){
+  const container=document.getElementById('stats'); 
+  const entries=loadEntries().filter(e=>new Date(e.date).getMonth()===currentMonth && new Date(e.date).getFullYear()===currentYear);
+  if(!entries.length){ container.textContent="Aucune entrée ce mois"; return;}
+  const moods=entries.map(e=>e.mood); 
+  const avgMood=(moods.reduce((a,b)=>a+b,0)/moods.length).toFixed(2);
+  const totalEntries=entries.length;
+  const stopWords=["et","je","tu","il","elle","nous","vous","ils","elles","le","la","les","un","une","des","à","de","du","en","que","qui","dans","sur","avec","pour","par","au","aux"];
+  const wordCount={};
+  entries.forEach(e=>{ e.text.split(/\s+/).forEach(w=>{
+    const wlc=w.toLowerCase().replace(/[.,!?;:]/g,'');
+    if(!stopWords.includes(wlc) && wlc) wordCount[wlc]=(wordCount[wlc]||0)+1;
+  });});
+  const topWords=Object.entries(wordCount).filter(([k,v])=>v>10).sort((a,b)=>b[1]-a[1]).slice(0,5).map(w=>w[0]).join(', ');
+  container.textContent=`Nombre d'entrées ce mois: ${totalEntries}\nHumeur moyenne: ${avgMood}\nMots fréquents (>10 fois): ${topWords||'—'}`;
+}
+
+// ========= FILTRES MOTS-CLÉS =========
+function renderKeywordFilters(){
+  const entries=loadEntries();
+  const stopWords=["et","je","tu","il","elle","nous","vous","ils","elles","le","la","les","un","une","des","à","de","du","en","que","qui","dans","sur","avec","pour","par","au","aux"];
+  const wordCount={};
+  entries.forEach(e=>{ e.text.split(/\s+/).forEach(w=>{
+    const wlc=w.toLowerCase().replace(/[.,!?;:]/g,'');
+    if(!stopWords.includes(wlc) && wlc) wordCount[wlc]=(wordCount[wlc]||0)+1;
+  });});
+  const keywords=Object.entries(wordCount).filter(([k,v])=>v>10).map(([k])=>k);
+  const container=document.getElementById('keyword-filters'); container.innerHTML='';
+  keywords.forEach(kw=>{
+    const btn=document.createElement('button'); btn.textContent=kw; btn.onclick=()=>{filterByKeyword(kw);};
+    container.appendChild(btn);
+  });
+}
+function filterByKeyword(word){
+  const entries=loadEntries().filter(e=>e.text.toLowerCase().includes(word.toLowerCase()));
+  selectedDate=null;
+  const container=document.getElementById('day-entries'); container.innerHTML='';
+  if(entries.length===0){ container.textContent='Aucune entrée pour ce mot-clé.'; return; }
+  entries.forEach(e=>{
+    const div=document.createElement('div'); div.className='entry';
+    div.innerHTML=`<strong>${new Date(e.date).toLocaleString()}</strong> <span class="mood-emoji">${moodEmoji(e.mood)}</span>
+    <p>${e.text}</p>
+    <p style="font-style:italic;color:#6a0dad;">${getDailyQuote(new Date(e.date))}</p>`;
+    container.appendChild(div);
+  });
+}
+
+// Filtres par emoji
+document.querySelectorAll('#emoji-filters button').forEach(btn=>{
+  btn.onclick=()=>filterByEmoji(btn.getAttribute('data-emoji'));
+});
+function filterByEmoji(emoji){
+  const entries = loadEntries().filter(e => moodEmoji(e.mood) === emoji);
+  selectedDate = null;
+  const container = document.getElementById('day-entries'); 
+  container.innerHTML = '';
+  if(entries.length === 0){
+    container.textContent = 'Aucune entrée correspondante à cet emoji.';
+    return;
+  }
+  entries.forEach(e=>{
+    const div=document.createElement('div'); div.className='entry';
+    div.innerHTML = `<strong>${new Date(e.date).toLocaleString()}</strong> <span class="mood-emoji">${moodEmoji(e.mood)}</span>
+    <p>${e.text}</p>
+    <p style="font-style:italic;color:#6a0dad;">${getDailyQuote(new Date(e.date))}</p>`;
+    container.appendChild(div);
+  });
+}
+
+// ========= UTILITAIRES =========
+function sanitizeFilename(name){
+  return name.replace(/[^a-z0-9_\-]/gi, "_"); 
+}
+function safeFileDate(d){ 
+  return d.toLocaleDateString('fr-FR').replace(/\//g,'-'); 
+}
+function chunkText(text, size = 800){
+  const chunks = [];
+  let i = 0;
+  while(i < text.length){
+    chunks.push(text.substr(i, size));
+    i += size;
+  }
+  return chunks;
+}
+
+
+// ========= CREATE PDF CONTENT =========
+function createPDFContent(entries, title="Journal") {
+  // Conteneur vierge pour éviter les nœuds invisibles
+  const container = document.createElement('div');
+  container.className = "pdf-container";
+  container.style.paddingTop = "0"; 
+  container.innerHTML = `<h2>${title}</h2>`;
+
+  if(entries.length === 0){
+    const p = document.createElement('p');
+    p.textContent = "Aucune entrée pour ce critère.";
+    container.appendChild(p);
+    return container;
+  }
+
+  entries.forEach(e=>{
+    const div = document.createElement('div');
+    div.className = 'pdf-entry';
+    const dateStr = new Date(e.date).toLocaleString();
+    const mood = moodEmoji(e.mood);
+    div.innerHTML = `<strong>${dateStr}</strong> <span class="mood-emoji">${mood}</span>
+                     <p>${e.text}</p>`;
+    container.appendChild(div);
+  });
+
+  // Supprime tout texte invisible ou nœud vide
+  Array.from(container.childNodes).forEach(node=>{
+    if(node.nodeType === 3 && !node.textContent.trim()) node.remove();
+  });
+
+  return container;
+}
+
+// ========= DOWNLOAD PDF =========
+function downloadPDF(content, filename="Journal.pdf"){
+  if(typeof html2pdf === 'undefined'){ 
+    alert("Bibliothèque PDF non chargée."); 
+    return; 
+  }
+
+  const opt = {
+    margin:       [0.8, 0.8, 0.8, 0.8], // pouces
+    filename:     filename,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 1.5 },
+    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+  };
+
+  html2pdf().set(opt).from(content).save();
+}
+
+// ========= PDF BUTTONS =========
+
+// PDF — tout l’historique
+document.getElementById('exportPDFAll').onclick=()=>{
+  const entries = loadEntries();
+  const content = createPDFContent(entries, "📖 Mon Journal IAM — Historique complet");
+  downloadPDF(content, "IAM_Journal_Complet.pdf");
+};
+
+// PDF — jour sélectionné
+document.getElementById('exportPDFDay').onclick=()=>{
+  if(!selectedDate){ 
+    alert("Sélectionne d'abord un jour dans le calendrier."); 
+    return; 
+  }
+  const entries = loadEntries().filter(e=>new Date(e.date).toDateString()===selectedDate.toDateString());
+  const title = `Journal du ${selectedDate.toLocaleDateString('fr-FR')}`;
+  const content = createPDFContent(entries, title);
+  downloadPDF(content, `Journal_${safeFileDate(selectedDate)}.pdf`);
+};
+
+// PDF — période
+document.getElementById('exportPeriodPDF').onclick=()=>{
+  const start = document.getElementById('startDate').value;
+  const end = document.getElementById('endDate').value;
+  if(!start || !end) return alert("Sélectionne une période valide (début et fin).");
+
+  const startDate = new Date(start); 
+  const endDate = new Date(end); 
+  endDate.setHours(23,59,59,999);
+
+  const entries = loadEntries().filter(e=>{
+    const d = new Date(e.date); 
+    return d >= startDate && d <= endDate;
+  });
+
+  const content = createPDFContent(entries, `Journal ${startDate.toLocaleDateString('fr-FR')} - ${endDate.toLocaleDateString('fr-FR')}`);
+  downloadPDF(content, `Journal_${safeFileDate(startDate)}_${safeFileDate(endDate)}.pdf`);
+};
+
+// PDF — mot-clé
+document.getElementById('exportKeywordPDF').onclick = () => {
+  const rawWord = document.getElementById('keywordPDF').value;
+  const word = rawWord.trim();
+  if(!word) return alert("Entre un mot-clé.");
+
+  function normalizeText(t){
+    return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  }
+
+  const entries = loadEntries().filter(e => normalizeText(e.text).includes(normalizeText(word)));
+
+  if(entries.length === 0){
+    return alert("Aucune entrée trouvée pour ce mot-clé.");
+  }
+
+  const content = createPDFContent(entries, `Journal — mot-clé : "${word}"`);
+  downloadPDF(content, `Journal_keyword_${sanitizeFilename(word)}.pdf`);
+
+};
+
+// PDF — par humeur
+document.getElementById('exportMoodPDF').onclick = () => {
+  const emoji = document.getElementById('moodPDF').value;
+  // arrondir le score pour correspondre exactement aux émojis
+  const entries = loadEntries().filter(e => moodEmoji(Math.round(e.mood)) === emoji);
+
+  if(entries.length === 0){
+    return alert("Aucune entrée pour cet emoji.");
+  }
+
+  const content = createPDFContent(entries, `Journal — humeur : ${emoji}`);
+  downloadPDF(content, `Journal_humeur_${sanitizeFilename(emoji)}.pdf`);
+};
+
+
+
+// ========= INITIALISATION =========
+function init(){
+  renderCalendar(); renderDayEntries(selectedDate); renderGraph(); renderGraphWeek(); renderStats(); renderKeywordFilters(); renderDailyQuote();
+}
+init();
+</script>
+</body>
+</html>
